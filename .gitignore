@@ -1,0 +1,20 @@
+# Quartus
+db/
+incremental_db/
+output_files/
+simulation/
+greybox_tmp/
+*.qws
+*.bak
+*.rpt
+*.summary
+*.smsg
+*.done
+*.jdi
+*.pin
+*.sld
+# simulation
+*.vcd
+a.out
+sim/t*
+!sim/tb_*.v

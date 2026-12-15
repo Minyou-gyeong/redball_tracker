@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cam_tracker 하드웨어 구조</title>
+<style>
+  body { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; margin: 0; padding: 32px 16px; background: #fafafa; color: #222; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 6px; }
+  p.sub { color: #666; margin: 0 0 20px; font-size: 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; padding: 16px; margin-bottom: 24px; }
+  svg text { font-family: inherit; }
+  .t  { font-size: 14px; fill: #222; }
+  .th { font-size: 14px; fill: #222; font-weight: 600; }
+  .ts { font-size: 12px; fill: #666; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { border-bottom: 1px solid #eee; padding: 8px 6px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f4; font-weight: 600; }
+  code { font-family: Consolas, monospace; font-size: 12.5px; background: #f2f2f2; padding: 1px 4px; border-radius: 4px; }
+  .pclk { color: #0F6E56; font-weight: 600; }
+  .c50  { color: #534AB7; font-weight: 600; }
+  .fsm  { display: inline-block; font-size: 11px; background: #FAEEDA; color: #854F0B; border-radius: 4px; padding: 0 5px; margin-left: 4px; }
+  h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>cam_tracker 하드웨어 구조</h1>
+  <p class="sub">OV7670 → 빨강 무게중심 → 팬틸트 서보 추적 + VGA 디버그 화면 (DE1-SoC)</p>
+
+  <div class="card">
+  <svg width="100%" viewBox="0 0 680 500" role="img">
+    <title>cam_tracker 모듈 구조도</title>
+    <desc>카메라 데이터가 PCLK 영역의 cam_capture와 red_centroid를 거쳐 50MHz 영역의 track_ctrl과 servo_pwm으로 가고, vga_debug가 화면을 출력하는 구조</desc>
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- PCLK domain -->
+    <rect x="170" y="36" width="470" height="110" rx="16" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+    <text class="th" x="186" y="56" style="fill:#085041">PCLK 영역 (카메라 클럭)</text>
+
+    <rect x="190" y="70" width="180" height="56" rx="8" fill="#fff" stroke="#888" stroke-width="0.6"/>
+    <text class="th" x="280" y="91" text-anchor="middle" dominant-baseline="central">cam_capture</text>
+    <text class="ts" x="280" y="110" text-anchor="middle" dominant-baseline="central">픽셀·좌표·빨강 판정</text>
+
+    <rect x="410" y="70" width="200" height="56" rx="8" fill="#fff" stroke="#888" stroke-width="0.6"/>
+    <text class="th" x="510" y="91" text-anchor="middle" dominant-baseline="central">red_centroid</text>
+    <text class="ts" x="510" y="110" text-anchor="middle" dominant-baseline="central">무게중심 계산 (FSM)</text>
+
+    <!-- 50MHz domain -->
+    <rect x="170" y="186" width="470" height="190" rx="16" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+    <text class="th" x="186" y="206" style="fill:#3C3489">50MHz 영역 (보드 클럭)</text>
+
+    <rect x="190" y="220" width="128" height="56" rx="8" fill="#fff" stroke="#888" stroke-width="0.6"/>
+    <text class="th" x="254" y="241" text-anchor="middle" dominant-baseline="central">sccb_config</text>
+    <text class="ts" x="254" y="260" text-anchor="middle" dominant-baseline="central">카메라 설정 (FSM)</text>
+
+    <rect x="410" y="220" width="200" height="56" rx="8" fill="#fff" stroke="#888" stroke-width="0.6"/>
+    <text class="th" x="510" y="241" text-anchor="middle" dominant-baseline="central">track_ctrl</text>
+    <text class="ts" x="510" y="260" text-anchor="middle" dominant-baseline="central">CDC + 각도 갱신</text>
+
+    <rect x="190" y="300" width="180" height="56" rx="8" fill="#fff" stroke="#888" stroke-width="0.6"/>
+    <text class="th" x="280" y="321" text-anchor="middle" dominant-baseline="central">vga_debug</text>
+    <text class="ts" x="280" y="340" text-anchor="middle" dominant-baseline="central">화면 출력 (디버그용)</text>
+
+    <rect x="410" y="300" width="200" height="56" rx="8" fill="#fff" stroke="#888" stroke-width="0.6"/>
+    <text class="th" x="510" y="321" text-anchor="middle" dominant-baseline="central">servo_pwm × 2</text>
+    <text class="ts" x="510" y="340" text-anchor="middle" dominant-baseline="central">각도 → PWM 신호</text>
+
+    <!-- External hardware -->
+    <rect x="40" y="70" width="110" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.6"/>
+    <text class="th" x="95" y="91" text-anchor="middle" dominant-baseline="central">OV7670</text>
+    <text class="ts" x="95" y="110" text-anchor="middle" dominant-baseline="central">카메라</text>
+
+    <rect x="190" y="404" width="180" height="44" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.6"/>
+    <text class="th" x="280" y="426" text-anchor="middle" dominant-baseline="central">VGA 모니터</text>
+
+    <rect x="410" y="404" width="200" height="44" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.6"/>
+    <text class="th" x="510" y="426" text-anchor="middle" dominant-baseline="central">SG90 서보 × 2</text>
+
+    <!-- arrows -->
+    <line x1="150" y1="98" x2="187" y2="98" stroke="#555" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <line x1="370" y1="98" x2="407" y2="98" stroke="#555" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <line x1="510" y1="126" x2="510" y2="217" stroke="#D85A30" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="ts" x="520" y="166" style="fill:#993C1D">CDC (토글 동기화)</text>
+    <line x1="340" y1="126" x2="340" y2="297" stroke="#D85A30" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text class="ts" x="350" y="166" style="fill:#993C1D">픽셀 → 듀얼클럭 RAM</text>
+    <path d="M190 248 L95 248 L95 129" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <text class="ts" x="102" y="240">SIOC/SIOD</text>
+    <line x1="510" y1="276" x2="510" y2="297" stroke="#555" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <path d="M410 248 L388 248 L388 328 L373 328" fill="none" stroke="#555" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <line x1="280" y1="356" x2="280" y2="401" stroke="#555" stroke-width="1.2" marker-end="url(#arrow)"/>
+    <line x1="510" y1="356" x2="510" y2="401" stroke="#555" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+    <!-- legend -->
+    <rect x="40" y="466" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+    <text class="ts" x="60" y="477">PCLK 영역</text>
+    <rect x="140" y="466" width="14" height="14" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+    <text class="ts" x="160" y="477">50MHz 영역</text>
+    <line x1="250" y1="473" x2="280" y2="473" stroke="#D85A30" stroke-width="1.6"/>
+    <text class="ts" x="286" y="477">클럭 경계를 넘는 신호</text>
+    <rect x="430" y="466" width="14" height="14" rx="3" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.6"/>
+    <text class="ts" x="450" y="477">외부 장치</text>
+  </svg>
+  </div>
+
+  <div class="card">
+    <h2>모듈별 요약</h2>
+    <table>
+      <tr><th>모듈</th><th>클럭</th><th>입력</th><th>출력</th><th>하는 일</th></tr>
+      <tr><td><code>cam_tracker_top</code></td><td>-</td><td>CLOCK_50, KEY0, SW0, SW1, 카메라 핀</td><td>XCLK, SIOC/SIOD, 서보 PWM, VGA, LED</td><td>하위 모듈 연결 + 50MHz→25MHz 분주(XCLK, VGA 픽셀클럭)</td></tr>
+      <tr><td><code>sccb_config</code><span class="fsm">FSM</span></td><td class="c50">50MHz</td><td>clk, rst_n</td><td>sioc, siod, done</td><td>ROM의 (주소, 값) 목록을 0x42로 카메라에 씀. PWRUP→LOAD→START→BIT×27→STOP→GAP→…→DONE</td></tr>
+      <tr><td><code>ov7670_regs</code></td><td>-</td><td>addr</td><td>data</td><td>레지스터 설정 ROM (VGA, RGB565 등)</td></tr>
+      <tr><td><code>cam_capture</code></td><td class="pclk">PCLK</td><td>vsync, href, d[7:0]</td><td>x, y, pixel, pix_valid, is_red, frame_end</td><td>바이트 2개→픽셀, x/y 카운트, 빨강 판정</td></tr>
+      <tr><td><code>red_centroid</code><span class="fsm">FSM</span></td><td class="pclk">PCLK</td><td>pix_valid, is_red, x, y, frame_end</td><td>cx, cy, found, res_toggle</td><td>빨강 픽셀 좌표 누적 → 프레임 끝에 나눗셈. IDLE→DIV(28클럭)→DONE</td></tr>
+      <tr><td><code>track_ctrl</code></td><td class="c50">50MHz</td><td>cx_in, cy_in, found_in, res_toggle, enable</td><td>cx, cy, found, angle_pan, angle_tilt</td><td>토글 동기화(CDC)로 결과 수신 → 오차(cx−320, cy−240)에 따라 ±1/±3도</td></tr>
+      <tr><td><code>servo_pwm ×2</code></td><td class="c50">50MHz</td><td>angle</td><td>pwm</td><td>20ms 주기, 0.5~2.5ms 펄스</td></tr>
+      <tr><td><code>vga_debug</code></td><td><span class="pclk">PCLK</span>(쓰기) / <span class="c50">50MHz</span>(읽기)</td><td>픽셀 7bit, cx, cy, found, disp_mode</td><td>VGA_R/G/B, HS, VS, CLK …</td><td>640×480 RAM에 저장 → 영상/마스크 + 십자선 출력</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>스위치 · LED</h2>
+    <table>
+      <tr><th>입출력</th><th>의미</th></tr>
+      <tr><td>KEY0</td><td>리셋 (서보 90도, 카메라 재설정)</td></tr>
+      <tr><td>SW0</td><td>1 = 서보 추적 동작</td></tr>
+      <tr><td>SW1</td><td>0 = 카메라 영상, 1 = 빨강 마스크</td></tr>
+      <tr><td>LEDR0 / LEDR1 / LEDR2</td><td>cfg_done / track_en / found</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>
