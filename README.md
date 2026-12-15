@@ -11,8 +11,8 @@ VGA 모니터로 카메라 영상 / 빨강 마스크 / 무게중심(초록 십�
 | `rtl/sccb_config.v` | sccb_config | 50MHz | SCCB로 카메라 레지스터 설정 (FSM). 3초 자동 조정 후 잠금 |
 | `rtl/ov7670_regs.v` | ov7670_regs | – | 레지스터 ROM (VGA, RGB565, CLKRC=00, 노출 잠금) |
 | `rtl/cam_capture.v` | cam_capture | PCLK | 바이트→RGB565 픽셀, x/y 좌표, 빨강 판정 |
-| `rtl/red_centroid.v` | red_centroid | PCLK | 빨강 픽셀 무게중심 (FSM, 28클럭 순차 나눗셈) |
-| `rtl/track_ctrl.v` | track_ctrl | 50MHz | CDC(토글 동기화) + 오차에 따라 서보 각도 ±1/±3도 |
+| `rtl/red_centroid.v` | red_centroid | PCLK | 추적 창(직전 무게중심 ±100px) 안 빨강 픽셀의 무게중심 (FSM, 28클럭 순차 나눗셈) |
+| `rtl/track_ctrl.v` | track_ctrl | 50MHz | CDC(토글 동기화) + 오차에 따라 서보 각도 갱신, 놓치면 정면 복귀 |
 | `rtl/servo_pwm.v` | servo_pwm | 50MHz | 각도 → 50Hz PWM (SG90) |
 | `rtl/vga_debug.v` | vga_debug | PCLK 쓰기 / 50MHz 읽기 | 320×240 더블 버퍼 디버그 화면 (VSYNC 기준 교체) |
 | `constraints/cam_tracker.sdc` | – | – | 타이밍 제약 (CLOCK_50, cam_pclk) |
@@ -32,7 +32,8 @@ VGA 모니터로 카메라 영상 / 빨강 마스크 / 무게중심(초록 십�
 
 - 빨간 공 인식: 노출 자동 조정을 3초 뒤 잠근 이후 안정적으로 동작
 - 카메라 프레임 속도: CLKRC=00, PLL 바이패스 → 약 15.6fps
-- 서보 추적: 팬틸트에 카메라 장착 후 튜닝 중 (방향, 이득, 각도 범위)
+- 서보 추적: 팬 방향 반전(PAN_INV=1) 수정, 팬/틸트 스텝·범위 분리, 놓치면 정면 복귀
+- 다음: 카메라를 팬틸트에 제대로 장착한 뒤 각도 범위를 노트북 화면 안으로 좁히기
 
 ## 시뮬레이션
 
@@ -45,6 +46,6 @@ iverilog -g2005 -o s tb_sccb.v ../rtl/sccb_config.v ../rtl/ov7670_regs.v && vvp 
 ## 주요 조정 파라미터
 
 - `cam_capture.v` : `R_MIN`, `G_MAX`, `B_MAX` (빨강 판정)
-- `red_centroid.v` : `MIN_COUNT`
-- `track_ctrl.v` : `DZ`, `BIG`, `STEP_S`, `STEP_B`, `A_MIN`/`A_MAX`, `PAN_INV`/`TILT_INV`
+- `red_centroid.v` : `MIN_COUNT`, `WIN`(추적 창 반폭), `LOST_N`(몇 프레임 놓치면 전체 검색)
+- `track_ctrl.v` : `DZ`, `BIG`, `P_STEP_S`/`P_STEP_B`, `T_STEP_S`/`T_STEP_B`, `P_MIN`/`P_MAX`, `T_MIN`/`T_MAX`, `LOST_FR`(복귀 시작 프레임), `PAN_INV`/`TILT_INV`
 - `ov7670_regs.v` : `11`(프레임 속도), `1E`(반전), 57·58번(노출 잠금)
