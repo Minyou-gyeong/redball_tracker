@@ -16,6 +16,7 @@ VGA 모니터로 카메라 영상 / 빨강 마스크 / 무게중심(초록 십�
 | `rtl/servo_pwm.v` | servo_pwm | 50MHz | 각도 → 50Hz PWM (SG90) |
 | `rtl/vga_debug.v` | vga_debug | PCLK 쓰기 / 50MHz 읽기 | 320×240 더블 버퍼 디버그 화면 (VSYNC 기준 교체) |
 | `constraints/cam_tracker.sdc` | – | – | 타이밍 제약 (CLOCK_50, cam_pclk) |
+| `quartus/cam_tracker_top.qsf`, `.qpf` | – | – | Quartus 프로젝트 / 핀 설정 (소스 경로는 `../../SIM/redred/` 기준) |
 | `sim/*.v` | – | – | Icarus Verilog 테스트벤치 |
 | `docs/cam_tracker_structure.html` | – | – | 모듈 구조도 (브라우저로 열기) |
 
@@ -34,6 +35,15 @@ VGA 모니터로 카메라 영상 / 빨강 마스크 / 무게중심(초록 십�
 - 카메라 프레임 속도: CLKRC=00, PLL 바이패스 → 약 15.6fps
 - 서보 추적: 팬 방향 반전(PAN_INV=1) 수정, 팬/틸트 스텝·범위 분리, 놓치면 정면 복귀
 - 다음: 카메라를 팬틸트에 제대로 장착한 뒤 각도 범위를 노트북 화면 안으로 좁히기
+
+## 핀 배치 (OV7670)
+
+| 헤더 | 물리 핀 | 신호 |
+|---|---|---|
+| GPIO1 | 13, 15, 17, 19, 21, 23, 25, 27 (홀수 줄) | SIOC, VSYNC, PCLK, D7, D5, D3, D1, RESET |
+| GPIO0 | 14, 16, 18, 20, 22, 24, 26, 28 (짝수 줄) | SIOD, HREF, XCLK, D6, D4, D2, D0, PWDN |
+| GPIO0 | 29 / 30 | 카메라 3.3V / GND |
+| GPIO0 | 31 / 32 | 서보 pan / tilt 신호 |
 
 ## 시뮬레이션
 
